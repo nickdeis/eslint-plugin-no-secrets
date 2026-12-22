@@ -41,6 +41,11 @@
   "peerDependencies": {
     "eslint": ">=5"
   },
+  "peerDependenciesMeta": {
+    "eslint": {
+      "optional": true
+    }
+  },
   "engines": {
     "npm": ">=8",
     "node": ">=18"
