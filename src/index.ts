@@ -70,6 +70,22 @@ const noSecrets: Rule.RuleModule = {
     const sourceCode = getSourceCode(context);
 
     const allPatterns = { ...STANDARD_PATTERNS, ...additionalRegexes };
+    // A string rarely matches one of the standard patterns: they are first
+    // tested at once with a single regex, and only the other patterns (the
+    // additional ones, including the standard ones they replace) are checked
+    // when it fails
+    const standardPatternsRegex = new RegExp(
+      Object.keys(STANDARD_PATTERNS)
+        .filter((name) => !(name in additionalRegexes))
+        .map((name) => `(?:${STANDARD_PATTERNS[name].source})`)
+        .join("|"),
+    );
+    const otherPatterns: Record<string, RegExp> = {};
+    for (const name of Object.keys(allPatterns)) {
+      if (!(name in STANDARD_PATTERNS) || name in additionalRegexes) {
+        otherPatterns[name] = allPatterns[name];
+      }
+    }
 
     const allDelimiters: (string | RegExp)[] = (
       additionalDelimiters as (string | RegExp)[]
@@ -125,7 +141,10 @@ const noSecrets: Rule.RuleModule = {
       checkEntropy(value).forEach((payload) => {
         entropyReport(payload, node);
       });
-      checkRegexes(value, allPatterns).forEach((payload) => {
+      checkRegexes(
+        value,
+        standardPatternsRegex.test(value) ? allPatterns : otherPatterns,
+      ).forEach((payload) => {
         patternReport(payload, node);
       });
     }
