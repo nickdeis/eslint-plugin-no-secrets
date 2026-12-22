@@ -169,6 +169,11 @@ export function createTests(flatConfig = false): RuleTestConfig {
         code: IS_REALLY_A_NAMESPACE_TEST,
         options: [{ ignoreCase: true }],
       },
+      {
+        // a standard pattern replaced by an additional one isn't checked anymore
+        code: `const KEY = "AKIAIOSFODNN7EXAMPLE";`,
+        options: [{ additionalRegexes: { "AWS API Key": "AKIA-TEST" } }],
+      },
     ].concat(REGEX_TESTS),
     invalid: [
       {
@@ -198,6 +203,44 @@ export function createTests(flatConfig = false): RuleTestConfig {
           },
         ],
         errors: [HIGH_ENTROPY_MSG, PATTERN_MATCH_MSG],
+      },
+      {
+        // a standard pattern replaced by an additional one is still checked, with its new value
+        code: `const KEY = "AKIA-TEST";`,
+        options: [{ additionalRegexes: { "AWS API Key": "AKIA-TEST" } }],
+        errors: [
+          {
+            messageId: PATTERN_MATCH,
+            data: { name: "AWS API Key", match: "AKIA-TEST" },
+          },
+        ],
+      },
+      {
+        // the standard and the additional patterns are reported in the same order as before
+        code: `const KEYS = "Authorization: Basic abc -----BEGIN RSA PRIVATE KEY-----";`,
+        options: [
+          {
+            additionalRegexes: {
+              "Basic Auth": "Authorization: Basic [A-Za-z0-9+/=]*",
+            },
+          },
+        ],
+        errors: [
+          {
+            messageId: PATTERN_MATCH,
+            data: {
+              name: "RSA private key",
+              match: "-----BEGIN RSA PRIVATE KEY-----",
+            },
+          },
+          {
+            messageId: PATTERN_MATCH,
+            data: {
+              name: "Basic Auth",
+              match: "Authorization: Basic abc",
+            },
+          },
+        ],
       },
       {
         code: SECRET_LOWERCASE_STRING,

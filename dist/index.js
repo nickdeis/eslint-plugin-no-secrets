@@ -50,6 +50,20 @@ const noSecrets = {
         const { tolerance, additionalRegexes, ignoreContent, ignoreModules, ignoreIdentifiers, additionalDelimiters, ignoreCase, } = (0, utils_1.checkOptions)(context.options[0] || {});
         const sourceCode = (0, utils_1.getSourceCode)(context);
         const allPatterns = Object.assign(Object.assign({}, regexes_1.default), additionalRegexes);
+        // A string rarely matches one of the standard patterns: they are first
+        // tested at once with a single regex, and only the other patterns (the
+        // additional ones, including the standard ones they replace) are checked
+        // when it fails
+        const standardPatternsRegex = new RegExp(Object.keys(regexes_1.default)
+            .filter((name) => !(name in additionalRegexes))
+            .map((name) => `(?:${regexes_1.default[name].source})`)
+            .join("|"));
+        const otherPatterns = {};
+        for (const name of Object.keys(allPatterns)) {
+            if (!(name in regexes_1.default) || name in additionalRegexes) {
+                otherPatterns[name] = allPatterns[name];
+            }
+        }
         const allDelimiters = additionalDelimiters.concat([" "]);
         function splitIntoTokens(value) {
             let tokens = [value];
@@ -101,7 +115,7 @@ const noSecrets = {
             checkEntropy(value).forEach((payload) => {
                 entropyReport(payload, node);
             });
-            checkRegexes(value, allPatterns).forEach((payload) => {
+            checkRegexes(value, standardPatternsRegex.test(value) ? allPatterns : otherPatterns).forEach((payload) => {
                 patternReport(payload, node);
             });
         }
