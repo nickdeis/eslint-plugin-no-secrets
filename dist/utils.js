@@ -99,6 +99,15 @@ function checkOptions({ tolerance, additionalRegexes, ignoreContent, ignoreModul
     };
 }
 /**
+ * The char codes of the charset, in its order and with its duplicates (all of
+ * them are ASCII)
+ */
+const CHARSET_CODES = CHARSET.map((char) => char.charCodeAt(0));
+/**
+ * The occurrence count of each ASCII char, reset after each computation
+ */
+const charCounts = new Uint32Array(128);
+/**
  * From https://github.com/dxa4481/truffleHog/blob/dev/truffleHog/truffleHog.py#L85
  * @param {*} str
  */
@@ -107,12 +116,18 @@ function shannonEntropy(str) {
         return 0;
     let entropy = 0;
     const len = str.length;
-    for (let i = 0; i < CHARSET.length; ++i) {
-        //apparently this is the fastest way to char count in js
-        const ratio = (str.split(CHARSET[i]).length - 1) / len;
+    // count all the chars in one pass, instead of one per char of the charset
+    for (let i = 0; i < len; ++i) {
+        const code = str.charCodeAt(i);
+        if (code < 128)
+            charCounts[code]++;
+    }
+    for (let i = 0; i < CHARSET_CODES.length; ++i) {
+        const ratio = charCounts[CHARSET_CODES[i]] / len;
         if (ratio > 0)
             entropy += -(ratio * (Math.log(ratio) / MATH_LOG_2));
     }
+    charCounts.fill(0);
     return entropy;
 }
 const MODULE_FUNCTIONS = ["import", "require"];
